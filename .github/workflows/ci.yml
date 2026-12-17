@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Create .env from example
+        run: cp .env.example .env
+
+      - name: Validate compose file
+        run: docker compose config --quiet
+
+      - name: Build and start (wait for healthchecks)
+        run: docker compose -f docker-compose.yml up -d --build --wait
+
+      - name: Check endpoints
+        run: |
+          curl -f http://127.0.0.1:8000/health
+          curl -f http://127.0.0.1:8000/
+
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose logs
+
+      - name: Stop
+        if: always()
+        run: docker compose -f docker-compose.yml down
